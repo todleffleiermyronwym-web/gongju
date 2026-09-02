@@ -200,7 +200,7 @@
 <div class="zx7mt">
 <i class="fa-solid fa-layer-group"></i>HTML模板
 </div>
-<div class="zx7lb">选择模板</div>
+<div class="zx7lb">选择模板 (可多选)</div>
 <div id="zx7tpllist"></div>
 <div class="zx7dv"></div>
 <div class="zx7lb">自定义模板</div>
@@ -217,6 +217,7 @@
 <div class="zx7mt">
 <i class="fa-solid fa-tags"></i>所有历史标签
 </div>
+<div class="zx7lb" style="margin-top:0;margin-bottom:12px;text-transform:none;">单击插入，双击删除</div>
 <div id="zx7alltags" style="display:flex;flex-wrap:wrap;gap:8px;padding-bottom:12px;"></div>
 <div class="zx7rw">
 <button class="zx7bt" onclick="zmCloseTagsPanel_m2()">关闭</button>
@@ -243,86 +244,265 @@
 </div>
 </div>
 </div>
+
+<div class="zx7mask" id="zx7mAlert" style="z-index:9999;">
+<div class="zx7md" style="width:240px;text-align:center;padding:20px;">
+<div class="zx7mt" id="zx7alertTitle" style="justify-content:center;border:none;margin-bottom:10px;">提示</div>
+<div class="zx7lb" id="zx7alertMsg" style="text-transform:none;color:#322B25;font-size:13px;line-height:1.5;margin-bottom:20px;text-align:center;"></div>
+<button class="zx7bt zx7bf" onclick="document.getElementById('zx7mAlert').className='zx7mask'">确定</button>
+</div>
+</div>
+
+<div class="zx7mask" id="zx7mConfirm" style="z-index:9999;">
+<div class="zx7md" style="width:240px;text-align:center;padding:20px;">
+<div class="zx7mt" id="zx7confirmTitle" style="justify-content:center;border:none;margin-bottom:10px;">确认</div>
+<div class="zx7lb" id="zx7confirmMsg" style="text-transform:none;color:#322B25;font-size:13px;line-height:1.5;margin-bottom:20px;text-align:center;"></div>
+<div class="zx7rw">
+<button class="zx7bt" id="zx7confirmOk">确定</button>
+<button class="zx7bt" onclick="document.getElementById('zx7mConfirm').className='zx7mask'">取消</button>
+</div>
+</div>
+</div>
+
 <script>
+window.zmData_m2 = {};
+var zmDB_m2 = null;
+function zmInitDB_m2(cb) {
+  var req = indexedDB.open("MoYunDB", 1);
+  req.onupgradeneeded = function(e) {
+    var db = e.target.result;
+    if (!db.objectStoreNames.contains("store")) db.createObjectStore("store");
+  };
+  req.onsuccess = function(e) {
+    zmDB_m2 = e.target.result;
+    var tx = zmDB_m2.transaction("store", "readonly");
+    var store = tx.objectStore("store");
+    var reqAll = store.getAll();
+    var reqKeys = store.getAllKeys();
+    reqAll.onsuccess = function() {
+      reqKeys.onsuccess = function() {
+        var vals = reqAll.result;
+        var keys = reqKeys.result;
+        for(var i=0; i<keys.length; i++) window.zmData_m2[keys[i]] = vals[i];
+        if (keys.length === 0 && localStorage.length > 0) {
+          for(var j=0; j<localStorage.length; j++) {
+            var k = localStorage.key(j);
+            if(k.indexOf('zmm2_') === 0) {
+              var v = localStorage.getItem(k);
+              window.zmData_m2[k] = v;
+              zmSaveToIDB_m2(k, v);
+            }
+          }
+        }
+        if(cb) cb();
+      };
+    };
+  };
+  req.onerror = function() {
+    zmAlert_m2("数据库初始化失败，请检查浏览器设置或无痕模式限制。");
+  };
+}
+function zmSaveToIDB_m2(k, v) {
+  if(!zmDB_m2) return;
+  var tx = zmDB_m2.transaction("store", "readwrite");
+  tx.objectStore("store").put(v, k);
+}
+function zmRemoveFromIDB_m2(k) {
+  if(!zmDB_m2) return;
+  var tx = zmDB_m2.transaction("store", "readwrite");
+  tx.objectStore("store").delete(k);
+}
+function zmGetItem_m2(k) { return window.zmData_m2[k] !== undefined ? window.zmData_m2[k] : null; }
+function zmSetItem_m2(k, v) { window.zmData_m2[k] = v; zmSaveToIDB_m2(k, v); }
+function zmRemoveItem_m2(k) { delete window.zmData_m2[k]; zmRemoveFromIDB_m2(k); }
+
+function zmAlert_m2(msg, title){
+  document.getElementById('zx7alertTitle').innerHTML = title || '提示';
+  document.getElementById('zx7alertMsg').innerHTML = msg;
+  document.getElementById('zx7mAlert').className = 'zx7mask on';
+}
+function zmConfirm_m2(msg, onOk, title){
+  document.getElementById('zx7confirmTitle').innerHTML = title || '确认';
+  document.getElementById('zx7confirmMsg').innerHTML = msg;
+  var okBtn = document.getElementById('zx7confirmOk');
+  okBtn.onclick = function(){
+    document.getElementById('zx7mConfirm').className = 'zx7mask';
+    if(onOk) onOk();
+  };
+  document.getElementById('zx7mConfirm').className = 'zx7mask on';
+}
+
 function zmGo_m2(n){document.getElementById('zx7pgA').className=n===1?'zx7pg on':'zx7pg';document.getElementById('zx7pgB').className=n===2?'zx7pg on':'zx7pg';document.getElementById('zx7pgC').className=n===3?'zx7pg on':'zx7pg';document.getElementById('zx7nA').className=n===1?'zx7ni on':'zx7ni';document.getElementById('zx7nB').className=n===2?'zx7ni on':'zx7ni';document.getElementById('zx7nC').className=n===3?'zx7ni on':'zx7ni';if(n===3){zmRenderC_m2();}}
 function zmTrim_m2(u){while(u.length>0&&u.charAt(u.length-1)==='/'){u=u.substring(0,u.length-1);}return u;}
 function zmSt_m2(t){document.getElementById('zx7st').innerHTML=t;}
-function zmApi_m2(){return JSON.parse(localStorage.getItem('zmm2_api')||'{}');}
+function zmApi_m2(){return JSON.parse(zmGetItem_m2('zmm2_api')||'{}');}
 function zmBr_m2(t){return(t||'').split(String.fromCharCode(10)).join('<br>');}
 function zmPull_m2(){var u=document.getElementById('zx7url').value;var k=document.getElementById('zx7key').value;if(!u||!k){zmSt_m2('请先填写接口地址与密钥');return;}u=zmTrim_m2(u.trim());zmSt_m2('正在拉取模型列表…');fetch(u+'/models',{method:'GET',headers:{'Authorization':'Bearer '+k.trim()}}).then(function(r){return r.json();}).then(function(d){var arr=d.data||d.models||d;var sel=document.getElementById('zx7model');sel.innerHTML='';if(arr&&arr.length){for(var i=0;i<arr.length;i++){var id=arr[i].id||arr[i].name||arr[i];var o=document.createElement('option');o.value=id;o.text=id;sel.appendChild(o);}zmSt_m2('已拉取 '+arr.length+' 个模型，请选择');}else{zmSt_m2('未获取到模型，请检查地址或密钥');}}).catch(function(e){zmSt_m2('拉取失败：'+e.message);});}
-function zmSaveApi_m2(){var o={u:zmTrim_m2(document.getElementById('zx7url').value.trim()),k:document.getElementById('zx7key').value.trim(),m:document.getElementById('zx7model').value,temp:document.getElementById('zx7temp').value};localStorage.setItem('zmm2_api',JSON.stringify(o));zmSt_m2('接入配置已保存，模型：'+(o.m||'未选择'));}
-function zmGetPre_m2(){return JSON.parse(localStorage.getItem('zmm2_presets')||'[]');}
-function zmSavePreset_m2(){var nm=document.getElementById('zx7pname').value.trim();if(!nm){zmSt_m2('请先为预设起个名字');return;}var list=zmGetPre_m2();list.push({name:nm,u:zmTrim_m2(document.getElementById('zx7url').value.trim()),k:document.getElementById('zx7key').value.trim(),m:document.getElementById('zx7model').value,temp:document.getElementById('zx7temp').value});localStorage.setItem('zmm2_presets',JSON.stringify(list));document.getElementById('zx7pname').value='';zmRenderPre_m2();zmSt_m2('预设「'+nm+'」已存档');}
+function zmSaveApi_m2(){var o={u:zmTrim_m2(document.getElementById('zx7url').value.trim()),k:document.getElementById('zx7key').value.trim(),m:document.getElementById('zx7model').value,temp:document.getElementById('zx7temp').value};zmSetItem_m2('zmm2_api',JSON.stringify(o));zmSt_m2('接入配置已保存，模型：'+(o.m||'未选择'));}
+function zmGetPre_m2(){return JSON.parse(zmGetItem_m2('zmm2_presets')||'[]');}
+function zmSavePreset_m2(){var nm=document.getElementById('zx7pname').value.trim();if(!nm){zmSt_m2('请先为预设起个名字');return;}var list=zmGetPre_m2();list.push({name:nm,u:zmTrim_m2(document.getElementById('zx7url').value.trim()),k:document.getElementById('zx7key').value.trim(),m:document.getElementById('zx7model').value,temp:document.getElementById('zx7temp').value});zmSetItem_m2('zmm2_presets',JSON.stringify(list));document.getElementById('zx7pname').value='';zmRenderPre_m2();zmSt_m2('预设「'+nm+'」已存档');}
 function zmRenderPre_m2(){var list=zmGetPre_m2();var box=document.getElementById('zx7plist2');if(!list.length){box.innerHTML='<div class=zx7empty>暂无历史预设</div>';return;}var h='';for(var i=0;i<list.length;i++){var it=list[i];h+="<div class='zx7pre'><div onclick='zmLoadPre_m2("+i+")' style='flex:1;cursor:pointer'><div class='zx7pn'>"+it.name+"</div><div class='zx7psub'>"+(it.m||'未选模型')+"</div></div><i class='fa-solid fa-rotate-left' onclick='zmLoadPre_m2("+i+")'></i><i class='fa-solid fa-trash' onclick='zmDelPre_m2("+i+")'></i></div>";}box.innerHTML=h;}
-function zmLoadPre_m2(i){var it=zmGetPre_m2()[i];document.getElementById('zx7url').value=it.u;document.getElementById('zx7key').value=it.k;document.getElementById('zx7temp').value=it.temp||'';var s=document.getElementById('zx7model');s.innerHTML='<option>'+(it.m||'')+'</option>';localStorage.setItem('zmm2_api',JSON.stringify({u:it.u,k:it.k,m:it.m,temp:it.temp}));zmSt_m2('已载入预设「'+it.name+'」');}
-function zmDelPre_m2(i){var list=zmGetPre_m2();list.splice(i,1);localStorage.setItem('zmm2_presets',JSON.stringify(list));zmRenderPre_m2();}
-function zmGetP_m2(){var list=JSON.parse(localStorage.getItem('zmm2_personas')||'[]');var mod=false;for(var i=0;i<list.length;i++){if(!list[i].id){list[i].id='p_'+new Date().getTime()+'_'+Math.floor(Math.random()*10000)+'_'+i;mod=true;var old=localStorage.getItem('zmm2_chat_'+i);if(old){localStorage.setItem('zmm2_chat_'+list[i].id,old);localStorage.removeItem('zmm2_chat_'+i);}}}if(mod){localStorage.setItem('zmm2_personas',JSON.stringify(list));}return list;}
+function zmLoadPre_m2(i){var it=zmGetPre_m2()[i];document.getElementById('zx7url').value=it.u;document.getElementById('zx7key').value=it.k;document.getElementById('zx7temp').value=it.temp||'';var s=document.getElementById('zx7model');s.innerHTML='<option>'+(it.m||'')+'</option>';zmSetItem_m2('zmm2_api',JSON.stringify({u:it.u,k:it.k,m:it.m,temp:it.temp}));zmSt_m2('已载入预设「'+it.name+'」');}
+function zmDelPre_m2(i){var list=zmGetPre_m2();list.splice(i,1);zmSetItem_m2('zmm2_presets',JSON.stringify(list));zmRenderPre_m2();}
+function zmGetP_m2(){var list=JSON.parse(zmGetItem_m2('zmm2_personas')||'[]');var mod=false;for(var i=0;i<list.length;i++){if(!list[i].id){list[i].id='p_'+new Date().getTime()+'_'+Math.floor(Math.random()*10000)+'_'+i;mod=true;var old=zmGetItem_m2('zmm2_chat_'+i);if(old){zmSetItem_m2('zmm2_chat_'+list[i].id,old);zmRemoveItem_m2('zmm2_chat_'+i);}}}if(mod){zmSetItem_m2('zmm2_personas',JSON.stringify(list));}return list;}
 function zmRenderP_m2(){var list=zmGetP_m2();var box=document.getElementById('zx7plist');if(!list.length){box.innerHTML='<div class=zx7empty>暂无人设<br>点下方新建吧</div>';return;}var h='';for(var i=0;i<list.length;i++){var it=list[i];h+="<div class='zx7cd'><div class='zx7cn'><span>"+it.n+"</span><span><i class='fa-solid fa-pen-to-square' onclick='zmEditP_m2("+i+")'></i><i class='fa-solid fa-trash' onclick='zmDelP_m2("+i+")'></i></span></div></div>";}box.innerHTML=h;}
-function zmUnread_m2(id){var u=JSON.parse(localStorage.getItem('zmm2_unread')||'{}');return !!u[id];}
-function zmSetUnread_m2(id,v){var u=JSON.parse(localStorage.getItem('zmm2_unread')||'{}');if(v){u[id]=true;}else{delete u[id];}localStorage.setItem('zmm2_unread',JSON.stringify(u));}
+function zmUnread_m2(id){var u=JSON.parse(zmGetItem_m2('zmm2_unread')||'{}');return !!u[id];}
+function zmSetUnread_m2(id,v){var u=JSON.parse(zmGetItem_m2('zmm2_unread')||'{}');if(v){u[id]=true;}else{delete u[id];}zmSetItem_m2('zmm2_unread',JSON.stringify(u));}
 function zmToast_m2(t,c){var box=document.getElementById('zx7toast');document.getElementById('zx7toastT').innerHTML=t;document.getElementById('zx7toastC').innerHTML=c;box.className='zx7toast on';clearTimeout(window.zx7toastTimer);window.zx7toastTimer=setTimeout(function(){box.className='zx7toast';},3600);}
 function zmRenderC_m2(){var list=zmGetP_m2();var box=document.getElementById('zx7clist');if(!list.length){box.innerHTML='<div class=zx7empty>暂无角色<br>请先在人设页新建</div>';return;}var h='';for(var i=0;i<list.length;i++){var it=list[i];var first=(it.n||'?').charAt(0);var red=zmUnread_m2(it.id)?' on':'';h+="<div class='zx7li' onclick='zmOpenChat_m2("+i+")'><div class='zx7av'>"+first+"<span class='zx7red"+red+"'></span></div><div class='zx7nm'>"+it.n+"</div><i class='fa-solid fa-screwdriver-wrench' onclick='event.stopPropagation();zmOpenFixList_m2("+i+")' title='修复格式' style='color:#9C8A79;font-size:13px;margin-right:12px;cursor:pointer;'></i><i class='fa-solid fa-rotate-left' onclick='event.stopPropagation();zmUndoLast_m2("+i+")' title='撤回最近回复' style='color:#9C8A79;font-size:13px;margin-right:14px;cursor:pointer;'></i><i class='fa-solid fa-chevron-right'></i></div>";}box.innerHTML=h;}
-function zmUndoLast_m2(i){var p=zmGetP_m2()[i];if(!p)return;var msgs=JSON.parse(localStorage.getItem('zmm2_chat_'+p.id)||'[]');var found=-1;for(var j=msgs.length-1;j>=0;j--){if(msgs[j].role==='assistant'){found=j;break;}}if(found<0){alert('暂无可撤回的回复');return;}if(!confirm('撤回这段角色最近的回复？此操作不可恢复')){return;}msgs.splice(found,1);localStorage.setItem('zmm2_chat_'+p.id,JSON.stringify(msgs));if(zmCurId_m2===p.id){zmMsgs_m2=msgs;zmRenderM_m2();}}
+function zmUndoLast_m2(i){var p=zmGetP_m2()[i];if(!p)return;var msgs=JSON.parse(zmGetItem_m2('zmm2_chat_'+p.id)||'[]');var found=-1;for(var j=msgs.length-1;j>=0;j--){if(msgs[j].role==='assistant'){found=j;break;}}if(found<0){zmAlert_m2('暂无可撤回的回复');return;}zmConfirm_m2('撤回这段角色最近的回复？此操作不可恢复', function(){msgs.splice(found,1);zmSetItem_m2('zmm2_chat_'+p.id,JSON.stringify(msgs));if(zmCurId_m2===p.id){zmMsgs_m2=msgs;zmRenderM_m2();}});}
 var zmPi_m2=-1;
 function zmAddP_m2(){zmPi_m2=-1;document.getElementById('zx7pen').value='';document.getElementById('zx7pet').value='';document.getElementById('zx7mptitle').innerHTML="<i class='fa-solid fa-feather'></i>新建人设";document.getElementById('zx7mP').className='zx7mask on';}
 function zmEditP_m2(i){var list=zmGetP_m2();zmPi_m2=i;document.getElementById('zx7pen').value=list[i].n;document.getElementById('zx7pet').value=list[i].t;document.getElementById('zx7mptitle').innerHTML="<i class='fa-solid fa-feather'></i>编辑人设";document.getElementById('zx7mP').className='zx7mask on';}
-function zmConfirmP_m2(){var list=zmGetP_m2();var id=(zmPi_m2<0)?('p_'+new Date().getTime()+'_'+Math.floor(Math.random()*10000)):list[zmPi_m2].id;var o={id:id,n:document.getElementById('zx7pen').value||'未命名',t:document.getElementById('zx7pet').value};if(zmPi_m2<0){list.push(o);}else{list[zmPi_m2]=o;}localStorage.setItem('zmm2_personas',JSON.stringify(list));zmRenderP_m2();zmCloseP_m2();}
-function zmDelP_m2(i){var list=zmGetP_m2();list.splice(i,1);localStorage.setItem('zmm2_personas',JSON.stringify(list));zmRenderP_m2();}
+function zmConfirmP_m2(){var list=zmGetP_m2();var id=(zmPi_m2<0)?('p_'+new Date().getTime()+'_'+Math.floor(Math.random()*10000)):list[zmPi_m2].id;var o={id:id,n:document.getElementById('zx7pen').value||'未命名',t:document.getElementById('zx7pet').value};if(zmPi_m2<0){list.push(o);}else{list[zmPi_m2]=o;}zmSetItem_m2('zmm2_personas',JSON.stringify(list));zmRenderP_m2();zmCloseP_m2();}
+function zmDelP_m2(i){var list=zmGetP_m2();list.splice(i,1);zmSetItem_m2('zmm2_personas',JSON.stringify(list));zmRenderP_m2();}
 function zmCloseP_m2(){document.getElementById('zx7mP').className='zx7mask';}
 var zmCurId_m2=null,zmMsgs_m2=[],zmGenLocks_m2={},zmVmi_m2=-1,zmVpi_m2=-1,zmPendingImages_m2=[],zmEditTplIdx_m2=-1;
 function zmUpdateGenBtn_m2(){var btn=document.getElementById('zx7gbtn');if(zmGenLocks_m2[zmCurId_m2]){btn.disabled=true;btn.innerHTML='…';}else{btn.disabled=false;btn.innerHTML='生成';}}
-function zmOpenChat_m2(i){var list=zmGetP_m2();var p=list[i];if(!p)return;zmCurId_m2=p.id;zmSetUnread_m2(p.id,false);document.getElementById('zx7rt').innerHTML=p.n;zmMsgs_m2=JSON.parse(localStorage.getItem('zmm2_chat_'+p.id)||'[]');zmRenderTags_m2();zmRenderM_m2();zmUpdateGenBtn_m2();document.getElementById('zx7room').className='zx7room on';zmRenderC_m2();}
+function zmOpenChat_m2(i){var list=zmGetP_m2();var p=list[i];if(!p)return;zmCurId_m2=p.id;zmSetUnread_m2(p.id,false);document.getElementById('zx7rt').innerHTML=p.n;zmMsgs_m2=JSON.parse(zmGetItem_m2('zmm2_chat_'+p.id)||'[]');zmRenderTags_m2();zmRenderM_m2();zmUpdateGenBtn_m2();document.getElementById('zx7room').className='zx7room on';zmRenderC_m2();}
 function zmCloseChat_m2(){document.getElementById('zx7room').className='zx7room';}
-function zmClearChat_m2(){if(confirm('彻底清除与该角色的所有对话渊源？')){zmMsgs_m2=[];zmSaveM_m2();zmRenderM_m2();}}
-function zmSaveM_m2(){if(zmCurId_m2){try{localStorage.setItem('zmm2_chat_'+zmCurId_m2,JSON.stringify(zmMsgs_m2));}catch(e){alert('存储失败：数据过大！浏览器本地存储已满。请点击右上角垃圾桶清空聊天记录后再试。');}}}
+function zmClearChat_m2(){zmConfirm_m2('彻底清除与该角色的所有对话渊源？', function(){zmMsgs_m2=[];zmSaveM_m2();zmRenderM_m2();});}
+function zmSaveM_m2(){if(zmCurId_m2){try{zmSetItem_m2('zmm2_chat_'+zmCurId_m2,JSON.stringify(zmMsgs_m2));}catch(e){zmAlert_m2('存储失败：'+e.message);}}}
 function zmRenderM_m2(){var box=document.getElementById('zx7msgs');var h='';for(var mi=0;mi<zmMsgs_m2.length;mi++){var m=zmMsgs_m2[mi];if(m.role==='user'){for(var pi=0;pi<m.parts.length;pi++){var p=m.parts[pi];if(p.type==='html'){h+="<div class='zx7mu'><i class='fa-solid fa-pen zx7del' onclick='event.stopPropagation();zmEditMsg_m2("+mi+","+pi+")'></i><i class='fa-solid fa-xmark zx7del' onclick='event.stopPropagation();zmDelMsg_m2("+mi+","+pi+")'></i><div class='zx7file' onclick='zmOpenHtml_m2("+mi+","+pi+")'><i class='fa-solid fa-file-code zx7fi'></i><div><div class='zx7fn'>网页卡片.html</div><div class='zx7fs'>轻触查看文件代码</div></div></div></div>";}else if(p.type==='image'){h+="<div class='zx7mu'><i class='fa-solid fa-xmark zx7del' onclick='event.stopPropagation();zmDelMsg_m2("+mi+","+pi+")'></i><div class='zx7bub' style='padding:4px;background:transparent;box-shadow:none;border-radius:12px;border:1px solid rgba(50,43,37,0.1);'><img src='"+p.content+"' style='max-width:100%;border-radius:8px;display:block;'></div></div>";}else{h+="<div class='zx7mu'><i class='fa-solid fa-shield-halved zx7del' onclick='event.stopPropagation();zmIsolateMsg_m2("+mi+","+pi+")' title='强行转为HTML'></i><i class='fa-solid fa-pen zx7del' onclick='event.stopPropagation();zmEditMsg_m2("+mi+","+pi+")'></i><i class='fa-solid fa-xmark zx7del' onclick='event.stopPropagation();zmDelMsg_m2("+mi+","+pi+")'></i><div class='zx7bub'>"+zmBr_m2(p.content)+"</div></div>";}}}else{for(var pj=0;pj<m.parts.length;pj++){var q=m.parts[pj];if(q.type==='html'){h+="<div class='zx7ma'><div class='zx7file' onclick='zmOpenHtml_m2("+mi+","+pj+")'><i class='fa-solid fa-file-code zx7fi'></i><div><div class='zx7fn'>网页卡片.html</div><div class='zx7fs'>轻触查看卡片</div></div></div><i class='fa-solid fa-pen zx7del' onclick='event.stopPropagation();zmEditMsg_m2("+mi+","+pj+")'></i><i class='fa-solid fa-xmark zx7del' onclick='event.stopPropagation();zmDelMsg_m2("+mi+","+pj+")'></i></div>";}else if(q.type==='image'){h+="<div class='zx7ma'><div class='zx7bub' style='padding:4px;background:transparent;box-shadow:none;border-radius:12px;border:1px solid rgba(50,43,37,0.1);'><img src='"+q.content+"' style='max-width:100%;border-radius:8px;display:block;'></div><i class='fa-solid fa-xmark zx7del' onclick='event.stopPropagation();zmDelMsg_m2("+mi+","+pj+")'></i></div>";}else{h+="<div class='zx7ma'><div class='zx7bub'>"+zmBr_m2(q.content)+"</div><i class='fa-solid fa-shield-halved zx7del' onclick='event.stopPropagation();zmIsolateMsg_m2("+mi+","+pj+")' title='强行转为HTML'></i><i class='fa-solid fa-pen zx7del' onclick='event.stopPropagation();zmEditMsg_m2("+mi+","+pj+")'></i><i class='fa-solid fa-xmark zx7del' onclick='event.stopPropagation();zmDelMsg_m2("+mi+","+pj+")'></i></div>";}}}}if(zmGenLocks_m2[zmCurId_m2]){h+="<div class='zx7typing'><div class='zx7tb'><div class='zx7dot'></div><div class='zx7dot'></div><div class='zx7dot'></div></div></div>";}box.innerHTML=h;box.scrollTop=box.scrollHeight;}
-function zmDelMsg_m2(mi,pi){if(!confirm('确定删除此消息片段吗？'))return;var m=zmMsgs_m2[mi];if(!m)return;m.parts.splice(pi,1);if(m.parts.length===0){zmMsgs_m2.splice(mi,1);}zmSaveM_m2();zmRenderM_m2();}
+function zmDelMsg_m2(mi,pi){zmConfirm_m2('确定删除此消息片段吗？', function(){var m=zmMsgs_m2[mi];if(!m)return;m.parts.splice(pi,1);if(m.parts.length===0){zmMsgs_m2.splice(mi,1);}zmSaveM_m2();zmRenderM_m2();});}
 var zmEmi_m2=-1,zmEpi_m2=-1;
 function zmEditMsg_m2(mi,pi){if(!zmMsgs_m2[mi]||!zmMsgs_m2[mi].parts[pi])return;zmEmi_m2=mi;zmEpi_m2=pi;var part=zmMsgs_m2[mi].parts[pi];document.getElementById('zx7etype').value=part.type;document.getElementById('zx7eta').value=part.content;document.getElementById('zx7mE').className='zx7mask on';}
 function zmConfirmEdit_m2(){if(zmEmi_m2<0)return;zmMsgs_m2[zmEmi_m2].parts[zmEpi_m2].type=document.getElementById('zx7etype').value;zmMsgs_m2[zmEmi_m2].parts[zmEpi_m2].content=document.getElementById('zx7eta').value;zmSaveM_m2();zmRenderM_m2();zmCloseEdit_m2();}
 function zmCloseEdit_m2(){document.getElementById('zx7mE').className='zx7mask';zmEmi_m2=-1;zmEpi_m2=-1;}
-function zmReadFile_m2(e){var f=e.target.files&&e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(evt){var c=evt.target.result||'';var inp=document.getElementById('zx7input');inp.value+=(inp.value?String.fromCharCode(10)+String.fromCharCode(10):'')+c;inp.scrollTop=inp.scrollHeight;zmToast_m2('文件已载入','已把 '+f.name+' 写入输入框，请确认后发送。');};reader.onerror=function(){alert('读取文件失败，请换一个文本文件再试');};reader.readAsText(f,'utf-8');e.target.value='';}
+function zmReadFile_m2(e){var f=e.target.files&&e.target.files[0];if(!f)return;var reader=new FileReader();reader.onload=function(evt){var c=evt.target.result||'';var inp=document.getElementById('zx7input');inp.value+=(inp.value?String.fromCharCode(10)+String.fromCharCode(10):'')+c;inp.scrollTop=inp.scrollHeight;zmToast_m2('文件已载入','已把 '+f.name+' 写入输入框，请确认后发送。');};reader.onerror=function(){zmAlert_m2('读取文件失败，请换一个文本文件再试');};reader.readAsText(f,'utf-8');e.target.value='';}
 function zmReadImg_m2(e){var files=e.target.files;if(!files||!files.length)return;var loaded=0,total=files.length;for(var i=0;i<total;i++){var f=files[i];if(!(/^image\//).test(f.type)){loaded++;continue;}var reader=new FileReader();reader.onload=(function(file){return function(evt){var img=new Image();img.onload=function(){var cvs=document.createElement('canvas');var ctx=cvs.getContext('2d');var mw=800,mh=800,w=img.width,h=img.height;if(w>mw||h>mh){var r=Math.min(mw/w,mh/h);w=Math.floor(w*r);h=Math.floor(h*r);}cvs.width=w;cvs.height=h;ctx.drawImage(img,0,0,w,h);zmPendingImages_m2.push(cvs.toDataURL('image/jpeg',0.6));loaded++;if(loaded===total){document.getElementById('zx7input').placeholder='【已附图'+zmPendingImages_m2.length+'张】请输入文字...';zmToast_m2('图片已附加','已压缩并暂存 '+zmPendingImages_m2.length+' 张图片。');}};img.src=evt.target.result;};})(f);reader.onerror=function(){loaded++;};reader.readAsDataURL(f);}e.target.value='';}
 
 function zmOpenHtml_m2(mi,pi){zmVmi_m2=mi;zmVpi_m2=pi;var c=zmMsgs_m2[mi].parts[pi].content;document.getElementById('zx7viewer').className='zx7viewer on';var vfw=document.querySelector('.zx7vfw');vfw.innerHTML='';var f=document.createElement('iframe');f.className='zx7frm';f.id='zx7frm';f.srcdoc=c;vfw.appendChild(f);}
 
 function zmRepairHtmlText_m2(c,mode){c=c||'';if(mode==='text'){c=c.replace(/<br *\/?[ *]>/gi,String.fromCharCode(10)).replace(/<[^>]*>/g,'').replace(/&nbsp;/g,' ').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&').replace(/[ \t]+/g,' ').trim();return c;}c=c.replace(/^[\s\S]*?(?=<)/, '');c=c.replace(/^```(html|xml)?/i,'').replace(/```$/i,'').trim();c=c.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\'/g, "'").replace(/\\\\/g, "\\");if(mode==='cut'){var tags=['div','style','script','span','p','section','main','article'];for(var ti=0;ti<tags.length;ti++){var tag=tags[ti];var open=(c.match(new RegExp('<'+tag+'( |>|/)','gi'))||[]).length;var close=(c.match(new RegExp('</'+tag+'>','gi'))||[]).length;while(close<open){c+='</'+tag+'>';close++;}}}if(c.indexOf('<html')===-1 && c.indexOf('<body')===-1){var temp=document.createElement('div');temp.innerHTML=c;if(temp.innerHTML) c=temp.innerHTML;}return c;}
 
-function zmFixHtml_m2(){if(zmVmi_m2<0)return;try{var c=zmMsgs_m2[zmVmi_m2].parts[zmVpi_m2].content;c=zmRepairHtmlText_m2(c,'html');zmMsgs_m2[zmVmi_m2].parts[zmVpi_m2].content=c;zmSaveM_m2();var vfw=document.querySelector('.zx7vfw');vfw.innerHTML='';var f=document.createElement('iframe');f.className='zx7frm';f.id='zx7frm';f.srcdoc=c;vfw.appendChild(f);alert('已自动修复基础HTML格式与标签闭合！');}catch(e){alert('自动修复失败: '+e.message);}}
+function zmFixHtml_m2(){if(zmVmi_m2<0)return;try{var c=zmMsgs_m2[zmVmi_m2].parts[zmVpi_m2].content;c=zmRepairHtmlText_m2(c,'html');zmMsgs_m2[zmVmi_m2].parts[zmVpi_m2].content=c;zmSaveM_m2();var vfw=document.querySelector('.zx7vfw');vfw.innerHTML='';var f=document.createElement('iframe');f.className='zx7frm';f.id='zx7frm';f.srcdoc=c;vfw.appendChild(f);zmAlert_m2('已自动修复基础HTML格式与标签闭合！');}catch(e){zmAlert_m2('自动修复失败: '+e.message);}}
 
 function zmCloseHtml_m2(){document.getElementById('zx7viewer').className='zx7viewer';document.querySelector('.zx7vfw').innerHTML='';}
 
 function zmEditFromViewer_m2(){if(zmVmi_m2<0)return;zmCloseHtml_m2();zmEditMsg_m2(zmVmi_m2,zmVpi_m2);}
-function zmExportHtml_m2(){if(zmVmi_m2<0)return;var c=zmMsgs_m2[zmVmi_m2].parts[zmVpi_m2].content;var blob=new Blob([c],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='MoYun_Card_'+new Date().getTime()+'.html';a.click();URL.revokeObjectURL(url);}
-function zmExportRoles_m2(){var list=zmGetP_m2();if(!list.length){alert('暂无角色可导出');return;}var blob=new Blob([JSON.stringify(list,null,2)],{type:'application/json;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='MoYun_Roles_'+new Date().getTime()+'.json';a.click();URL.revokeObjectURL(url);}
-function zmImportRoles_m2(e){var file=e.target.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(evt){try{var arr=JSON.parse(evt.target.result);if(Array.isArray(arr)){var list=zmGetP_m2();var ts=new Date().getTime();for(var i=0;i<arr.length;i++){arr[i].id='p_'+ts+'_'+Math.floor(Math.random()*10000)+'_'+i;}list=list.concat(arr);localStorage.setItem('zmm2_personas',JSON.stringify(list));zmRenderP_m2();alert('导入成功！');}else{alert('文件格式不正确，无法导入！');}}catch(err){alert('解析文件失败！');}e.target.value='';};reader.readAsText(file);}
+function zmExportHtml_m2(){if(zmVmi_m2<0)return;var c=zmMsgs_m2[zmVmi_m2].parts[zmVpi_m2].content;var blob=new Blob([c],{type:'text/html;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='MoYun_Card_'+new Date().getTime()+'.html';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url);}, 200);}
+function zmExportRoles_m2(){var list=zmGetP_m2();if(!list.length){zmAlert_m2('暂无角色可导出');return;}var blob=new Blob([JSON.stringify(list,null,2)],{type:'application/json;charset=utf-8'});var url=URL.createObjectURL(blob);var a=document.createElement('a');a.href=url;a.download='MoYun_Roles_'+new Date().getTime()+'.json';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url);}, 200);}
+function zmImportRoles_m2(e){var file=e.target.files[0];if(!file)return;var reader=new FileReader();reader.onload=function(evt){try{var arr=JSON.parse(evt.target.result);if(Array.isArray(arr)){var list=zmGetP_m2();var ts=new Date().getTime();for(var i=0;i<arr.length;i++){arr[i].id='p_'+ts+'_'+Math.floor(Math.random()*10000)+'_'+i;}list=list.concat(arr);zmSetItem_m2('zmm2_personas',JSON.stringify(list));zmRenderP_m2();zmAlert_m2('导入成功！');}else{zmAlert_m2('文件格式不正确，无法导入！');}}catch(err){zmAlert_m2('解析文件失败！');}e.target.value='';};reader.readAsText(file);}
 function zmLoadJSZip_m2(cb){if(window.JSZip){cb();return;}var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=cb;document.head.appendChild(s);}
-function zmExportAllZip_m2(){zmSt_m2('正在准备打包数据...');zmLoadJSZip_m2(function(){var zip=new JSZip();var backup={};for(var i=0;i<localStorage.length;i++){var key=localStorage.key(i);if(key&&key.indexOf('zmm2_')===0){backup[key]=localStorage.getItem(key);}}zip.file("moyun_backup.json",JSON.stringify(backup));zip.generateAsync({type:"blob"}).then(function(content){var url=URL.createObjectURL(content);var a=document.createElement('a');a.href=url;a.download='MoYun_FullBackup_'+new Date().getTime()+'.zip';a.click();URL.revokeObjectURL(url);zmSt_m2('全量备份已导出');});});}
-function zmImportAllZip_m2(e){var file=e.target.files[0];if(!file)return;zmSt_m2('正在读取 ZIP 文件...');zmLoadJSZip_m2(function(){var zip=new JSZip();zip.loadAsync(file).then(function(zipContent){if(!zipContent.file("moyun_backup.json")){alert("ZIP 中未找到 moyun_backup.json，不是有效的备份文件。");return;}zipContent.file("moyun_backup.json").async("string").then(function(str){try{var backup=JSON.parse(str);if(confirm("警告：导入将覆盖现有所有数据（接口、角色、聊天记录）。是否继续？")){var keysToRemove=[];for(var i=0;i<localStorage.length;i++){if(localStorage.key(i).indexOf('zmm2_')===0){keysToRemove.push(localStorage.key(i));}}keysToRemove.forEach(function(k){localStorage.removeItem(k);});for(var k in backup){localStorage.setItem(k,backup[k]);}alert("导入成功！页面将刷新以应用数据。");location.reload();}}catch(err){alert("解析备份数据失败！");}});}).catch(function(err){alert("ZIP 解压失败！");});});e.target.value='';}
-function zmSendUser_m2(){var t=document.getElementById('zx7input').value;if(!t.trim()&&zmPendingImages_m2.length===0)return;var tt=t.trim();var myParts=[];if(tt){var match = tt.match(/<(div|html|!DOCTYPE|style|svg|body|head|script|!--|canvas|iframe|main|section|article|header|footer|nav|link|meta|p|h[1-6]|ul|ol|li|table|form|button|a|span|img|br|hr|b|i|strong|em)(?:\s|>|\/)/i);if(match){var idx = match.index;if(idx > 0){var prefix = tt.substring(0, idx).trim();if(prefix) myParts.push({type:'text', content: prefix});myParts.push({type:'html', content: tt.substring(idx).trim()});} else {myParts.push({type:'html', content: tt});}} else {myParts.push({type:'text', content: tt});}}if(zmPendingImages_m2.length>0){for(var i=0;i<zmPendingImages_m2.length;i++){myParts.push({type:'image',content:zmPendingImages_m2[i]});}zmPendingImages_m2=[];document.getElementById('zx7input').placeholder='说点什么…';}zmMsgs_m2.push({role:'user',parts:myParts});document.getElementById('zx7input').value='';zmSaveM_m2();zmRenderM_m2();}
+function zmExportAllZip_m2(){zmSt_m2('正在准备打包数据...');zmLoadJSZip_m2(function(){var zip=new JSZip();var backup={};var keys=Object.keys(window.zmData_m2);for(var i=0;i<keys.length;i++){var key=keys[i];if(key&&key.indexOf('zmm2_')===0){backup[key]=window.zmData_m2[key];}}zip.file("moyun_backup.json",JSON.stringify(backup));zip.generateAsync({type:"blob"}).then(function(content){var url=URL.createObjectURL(content);var a=document.createElement('a');a.href=url;a.download='MoYun_FullBackup_'+new Date().getTime()+'.zip';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url);}, 200);zmSt_m2('全量备份已导出');});});}
+
+function zmReloadApp_m2(){
+  zmGetP_m2();
+  zmRenderP_m2();
+  zmRenderPre_m2();
+  zmRenderDef_m2();
+  zmRenderTags_m2();
+  zmRenderC_m2();
+  var api=zmApi_m2();
+  if(api.u) document.getElementById('zx7url').value=api.u;
+  if(api.k) document.getElementById('zx7key').value=api.k;
+  if(api.temp!==undefined) document.getElementById('zx7temp').value=api.temp;
+  if(api.m) document.getElementById('zx7model').innerHTML='<option>'+api.m+'</option>';
+  zmCurId_m2 = null;
+  zmMsgs_m2 = [];
+  zmCloseChat_m2();
+}
+
+function zmImportAllZip_m2(e){
+  var file=e.target.files[0];
+  if(!file)return;
+  zmSt_m2('正在读取 ZIP 文件...');
+  zmLoadJSZip_m2(function(){
+    var zip=new JSZip();
+    zip.loadAsync(file).then(function(zipContent){
+      if(!zipContent.file("moyun_backup.json")){
+        zmAlert_m2("ZIP 中未找到 moyun_backup.json，不是有效的备份文件。");
+        return;
+      }
+      zipContent.file("moyun_backup.json").async("string").then(function(str){
+        try{
+          var backup=JSON.parse(str);
+          if(!backup || typeof backup !== 'object' || Object.keys(backup).length === 0){
+            zmAlert_m2("备份数据为空或格式异常，已取消导入以保护现有数据。");
+            return;
+          }
+          zmConfirm_m2("警告：导入将覆盖现有所有数据（接口、角色、聊天记录）。是否继续？", function(){
+            try {
+              var keysToRemove=[];
+              var keys=Object.keys(window.zmData_m2);
+              for(var i=0;i<keys.length;i++){
+                if(keys[i].indexOf('zmm2_')===0){
+                  keysToRemove.push(keys[i]);
+                }
+              }
+              keysToRemove.forEach(function(k){zmRemoveItem_m2(k);});
+              
+              var importCount = 0;
+              for(var k in backup){
+                if(backup.hasOwnProperty(k)){
+                  zmSetItem_m2(k, backup[k]);
+                  importCount++;
+                }
+              }
+              zmAlert_m2("导入成功！共恢复 " + importCount + " 条数据。界面已自动刷新。", "提示");
+              zmReloadApp_m2();
+            } catch(err2) {
+              zmAlert_m2("写入本地存储失败：" + err2.message);
+            }
+          });
+        }catch(err){
+          zmAlert_m2("解析备份数据失败！");
+        }
+      });
+    }).catch(function(err){
+      zmAlert_m2("ZIP 解压失败！");
+    });
+  });
+  e.target.value='';
+}
+
+function zmSendUser_m2(){var t=document.getElementById('zx7input').value;if(!t.trim()&&zmPendingImages_m2.length===0)return;var tt=t.trim();var myParts=[];if(tt){var match = tt.match(/<(div|html|!DOCTYPE|style|svg|body|head|script|!--|canvas|iframe|main|section|article|header|footer|nav|link|meta|table|form|button)(?:\s[^>]*>|>)/i);if(match){var idx = match.index;if(idx > 0){var prefix = tt.substring(0, idx).trim();if(prefix) myParts.push({type:'text', content: prefix});myParts.push({type:'html', content: tt.substring(idx).trim()});} else {myParts.push({type:'html', content: tt});}} else {myParts.push({type:'text', content: tt});}}if(zmPendingImages_m2.length>0){for(var i=0;i<zmPendingImages_m2.length;i++){myParts.push({type:'image',content:zmPendingImages_m2[i]});}zmPendingImages_m2=[];document.getElementById('zx7input').placeholder='说点什么…';}zmMsgs_m2.push({role:'user',parts:myParts});document.getElementById('zx7input').value='';zmSaveM_m2();zmRenderM_m2();}
 function zmIns_m2(txt){var inp=document.getElementById('zx7input');var v=inp.value;if(v&&v.charAt(v.length-1)!==' '){v=v+' ';}inp.value=v+txt+' ';inp.focus();}
 var zmDef_m2=['棕白色系','米白色调','高奢风格','黑白主色','UI排版留白','点线面装饰','去除刻板印象','全中文正文','移动端适配','交互动画','卡片圆角阴影','禁用emoji','FontAwesome图标','字号层级分明'];
 function zmRenderDef_m2(){var box=document.getElementById('zx7dpmt');var h='';for(var i=0;i<zmDef_m2.length;i++){h+="<span class='zx7dpmt-i' onclick='zmInsDef_m2("+i+")'>"+zmDef_m2[i]+"</span>";}box.innerHTML=h;}
 function zmInsDef_m2(i){zmIns_m2(zmDef_m2[i]);zmClosePmt_m2();}
-function zmGetTags_m2(){var t=localStorage.getItem('zmm2_tags');if(t===null){var d=['棕白色系','高奢风格','UI排版留白','去除刻板印象','全中文正文','黑白主色','点线面装饰','禁用emoji','移动端适配'];localStorage.setItem('zmm2_tags',JSON.stringify(d));return d;}return JSON.parse(t);}
+function zmGetTags_m2(){var t=zmGetItem_m2('zmm2_tags');if(t===null){var d=['棕白色系','高奢风格','UI排版留白','去除刻板印象','全中文正文','黑白主色','点线面装饰','禁用emoji','移动端适配'];zmSetItem_m2('zmm2_tags',JSON.stringify(d));return d;}return JSON.parse(t);}
 function zmRenderTags_m2(){var list=zmGetTags_m2();var box=document.getElementById('zx7tags');var h='';for(var i=0;i<list.length;i++){h+="<span class='zx7tag' onclick='zmInsTag_m2("+i+")'>"+list[i]+"<i class='fa-solid fa-xmark' onclick='event.stopPropagation();zmDelTag_m2("+i+")'></i></span>";}box.innerHTML=h;}
 function zmInsTag_m2(i){var t=zmGetTags_m2()[i];if(t!==undefined){zmIns_m2(t);}}
-function zmAddTag_m2(){var v=document.getElementById('zx7cpmt').value.trim();if(!v)return;var list=zmGetTags_m2();list.push(v);localStorage.setItem('zmm2_tags',JSON.stringify(list));document.getElementById('zx7cpmt').value='';zmRenderTags_m2();}
-function zmDelTag_m2(i){var list=zmGetTags_m2();list.splice(i,1);localStorage.setItem('zmm2_tags',JSON.stringify(list));zmRenderTags_m2();}
+function zmAddTag_m2(){var v=document.getElementById('zx7cpmt').value.trim();if(!v)return;var list=zmGetTags_m2();list.push(v);zmSetItem_m2('zmm2_tags',JSON.stringify(list));document.getElementById('zx7cpmt').value='';zmRenderTags_m2();}
+function zmDelTag_m2(i){var list=zmGetTags_m2();list.splice(i,1);zmSetItem_m2('zmm2_tags',JSON.stringify(list));zmRenderTags_m2();}
 function zmOpenPmt_m2(){zmRenderDef_m2();document.getElementById('zx7mPmt').className='zx7mask on';}
 function zmClosePmt_m2(){document.getElementById('zx7mPmt').className='zx7mask';}
-function zmOpenTagsPanel_m2(){var list=zmGetTags_m2();var box=document.getElementById('zx7alltags');var h='';for(var i=0;i<list.length;i++){h+="<span class='zx7tag' onclick='zmInsTagPanel_m2("+i+")' style='margin:0;'>"+list[i]+"</span>";}if(!list.length)h="<div class='zx7empty'>暂无历史标签</div>";box.innerHTML=h;document.getElementById('zx7mTagsPanel').className='zx7mask on';}
+var zmTagClickTimer = null;
+function zmHandleTagClick_m2(i){
+  if(zmTagClickTimer){
+    clearTimeout(zmTagClickTimer);
+    zmTagClickTimer = null;
+    zmAskDelTag_m2(i);
+  }else{
+    zmTagClickTimer = setTimeout(function(){
+      zmTagClickTimer = null;
+      zmInsTagPanel_m2(i);
+    }, 250);
+  }
+}
+function zmAskDelTag_m2(i){
+  zmConfirm_m2('确定要删除这个标签吗？', function(){
+    var list=zmGetTags_m2();
+    list.splice(i,1);
+    zmSetItem_m2('zmm2_tags',JSON.stringify(list));
+    zmOpenTagsPanel_m2();
+    zmRenderTags_m2();
+  });
+}
+function zmOpenTagsPanel_m2(){var list=zmGetTags_m2();var box=document.getElementById('zx7alltags');var h='';for(var i=0;i<list.length;i++){h+="<span class='zx7tag' onclick='zmHandleTagClick_m2("+i+")' style='margin:0;user-select:none;'>"+list[i]+"</span>";}if(!list.length)h="<div class='zx7empty'>暂无历史标签</div>";box.innerHTML=h;document.getElementById('zx7mTagsPanel').className='zx7mask on';}
 function zmCloseTagsPanel_m2(){document.getElementById('zx7mTagsPanel').className='zx7mask';}
 function zmInsTagPanel_m2(i){zmInsTag_m2(i);zmCloseTagsPanel_m2();}
-var zmSelTpl_m2=-1;
-function zmGetTpl_m2(){var t=localStorage.getItem('zmm2_tpls');if(t===null){var d=[{n:'留白极简卡',c:'<div style="width:300px;height:500px;background:#FAF9F7;color:#322B25;font-family:serif;padding:24px;border-radius:12px;letter-spacing:2px;">大量留白 + 细分隔线 + 棕白主色 + 标题正文层级</div>'},{n:'信息列表卡',c:'<div style="width:300px;height:500px;background:#fff;color:#322B25;padding:16px;">顶部标题栏 + 圆角列表项 + 点线面装饰 + 底部导航</div>'},{n:'黑白高奢卡',c:'<div style="width:300px;height:500px;background:#1A1A1A;color:#F0F0F0;padding:20px;font-family:serif;letter-spacing:3px;">黑底白字 + 细金线点缀 + 极简排版 + 无大色块</div>'}];localStorage.setItem('zmm2_tpls',JSON.stringify(d));return d;}return JSON.parse(t);}
-function zmRenderTpl_m2(){var list=zmGetTpl_m2();var box=document.getElementById('zx7tpllist');if(!list.length){box.innerHTML='<div class=zx7empty>暂无模板</div>';return;}var h='';for(var i=0;i<list.length;i++){var on=(zmSelTpl_m2===i);h+="<div class='zx7pre'><div onclick='zmPickTpl_m2("+i+")' style='flex:1;cursor:pointer;"+(on?'color:#322B25;font-weight:bold':'')+"'><div class='zx7pn'>"+(on?'✓ ':'')+list[i].n+"</div></div><i class='fa-solid fa-pen' style='margin-right:12px;color:#9C8A79;cursor:pointer;' onclick='zmEditTpl_m2("+i+")' title='编辑'></i><i class='fa-solid fa-trash' onclick='zmDelTpl_m2("+i+")'></i></div>";}box.innerHTML=h;}
-function zmOpenTpl_m2(){var s=localStorage.getItem('zmm2_seltpl');zmSelTpl_m2=(s===null)?-1:parseInt(s);zmRenderTpl_m2();document.getElementById('zx7mTpl').className='zx7mask on';}
+var zmSelTpls_m2=[];
+function zmGetTpl_m2(){var t=zmGetItem_m2('zmm2_tpls');if(t===null){var d=[{n:'留白极简卡',c:'<div style="width:300px;height:500px;background:#FAF9F7;color:#322B25;font-family:serif;padding:24px;border-radius:12px;letter-spacing:2px;">大量留白 + 细分隔线 + 棕白主色 + 标题正文层级</div>'},{n:'信息列表卡',c:'<div style="width:300px;height:500px;background:#fff;color:#322B25;padding:16px;">顶部标题栏 + 圆角列表项 + 点线面装饰 + 底部导航</div>'},{n:'黑白高奢卡',c:'<div style="width:300px;height:500px;background:#1A1A1A;color:#F0F0F0;padding:20px;font-family:serif;letter-spacing:3px;">黑底白字 + 细金线点缀 + 极简排版 + 无大色块</div>'}];zmSetItem_m2('zmm2_tpls',JSON.stringify(d));return d;}return JSON.parse(t);}
+function zmRenderTpl_m2(){var list=zmGetTpl_m2();var box=document.getElementById('zx7tpllist');if(!list.length){box.innerHTML='<div class=zx7empty>暂无模板</div>';return;}var h='';for(var i=0;i<list.length;i++){var on=(zmSelTpls_m2.indexOf(i)>=0);h+="<div class='zx7pre'><div onclick='zmPickTpl_m2("+i+")' style='flex:1;cursor:pointer;"+(on?'color:#322B25;font-weight:bold':'')+"'><div class='zx7pn'>"+(on?'✓ ':'')+list[i].n+"</div></div><i class='fa-solid fa-pen' style='margin-right:12px;color:#9C8A79;cursor:pointer;' onclick='zmEditTpl_m2("+i+")' title='编辑'></i><i class='fa-solid fa-trash' onclick='zmDelTpl_m2("+i+")'></i></div>";}box.innerHTML=h;}
+function zmOpenTpl_m2(){var s=zmGetItem_m2('zmm2_seltpls');if(s!==null){try{zmSelTpls_m2=JSON.parse(s);}catch(e){zmSelTpls_m2=[];}}else{var old=zmGetItem_m2('zmm2_seltpl');if(old!==null){zmSelTpls_m2=[parseInt(old)];zmRemoveItem_m2('zmm2_seltpl');}}zmRenderTpl_m2();document.getElementById('zx7mTpl').className='zx7mask on';}
 function zmCloseTpl_m2(){document.getElementById('zx7mTpl').className='zx7mask';zmEditTplIdx_m2=-1;document.getElementById('zx7tplsavebtn').innerHTML='保存模板';document.getElementById('zx7tplname').value='';document.getElementById('zx7tplcode').value='';}
 function zmEditTpl_m2(i){var list=zmGetTpl_m2();if(!list[i])return;zmEditTplIdx_m2=i;document.getElementById('zx7tplname').value=list[i].n;document.getElementById('zx7tplcode').value=list[i].c;document.getElementById('zx7tplsavebtn').innerHTML='保存编辑';}
-function zmPickTpl_m2(i){if(zmSelTpl_m2===i){zmSelTpl_m2=-1;localStorage.removeItem('zmm2_seltpl');}else{zmSelTpl_m2=i;localStorage.setItem('zmm2_seltpl',i);}zmRenderTpl_m2();}
-function zmAddTpl_m2(){var n=document.getElementById('zx7tplname').value.trim();var c=document.getElementById('zx7tplcode').value;if(!n||!c.trim())return;var list=zmGetTpl_m2();if(zmEditTplIdx_m2>=0){list[zmEditTplIdx_m2]={n:n,c:c};zmEditTplIdx_m2=-1;document.getElementById('zx7tplsavebtn').innerHTML='保存模板';}else{list.push({n:n,c:c});}localStorage.setItem('zmm2_tpls',JSON.stringify(list));document.getElementById('zx7tplname').value='';document.getElementById('zx7tplcode').value='';zmRenderTpl_m2();}
-function zmDelTpl_m2(i){var list=zmGetTpl_m2();list.splice(i,1);localStorage.setItem('zmm2_tpls',JSON.stringify(list));if(zmSelTpl_m2===i){zmSelTpl_m2=-1;localStorage.removeItem('zmm2_seltpl');}else if(zmSelTpl_m2>i){zmSelTpl_m2=zmSelTpl_m2-1;localStorage.setItem('zmm2_seltpl',zmSelTpl_m2);}zmRenderTpl_m2();}
+function zmPickTpl_m2(i){var idx=zmSelTpls_m2.indexOf(i);if(idx>=0){zmSelTpls_m2.splice(idx,1);}else{zmSelTpls_m2.push(i);}zmSetItem_m2('zmm2_seltpls',JSON.stringify(zmSelTpls_m2));zmRenderTpl_m2();}
+function zmAddTpl_m2(){var n=document.getElementById('zx7tplname').value.trim();var c=document.getElementById('zx7tplcode').value;if(!n||!c.trim())return;var list=zmGetTpl_m2();if(zmEditTplIdx_m2>=0){list[zmEditTplIdx_m2]={n:n,c:c};zmEditTplIdx_m2=-1;document.getElementById('zx7tplsavebtn').innerHTML='保存模板';}else{list.push({n:n,c:c});}zmSetItem_m2('zmm2_tpls',JSON.stringify(list));document.getElementById('zx7tplname').value='';document.getElementById('zx7tplcode').value='';zmRenderTpl_m2();}
+function zmDelTpl_m2(i){var list=zmGetTpl_m2();list.splice(i,1);zmSetItem_m2('zmm2_tpls',JSON.stringify(list));var idx=zmSelTpls_m2.indexOf(i);if(idx>=0)zmSelTpls_m2.splice(idx,1);for(var j=0;j<zmSelTpls_m2.length;j++){if(zmSelTpls_m2[j]>i)zmSelTpls_m2[j]--;}zmSetItem_m2('zmm2_seltpls',JSON.stringify(zmSelTpls_m2));zmRenderTpl_m2();}
 function zmParse_m2(s){
     if(!s||s.trim()==='') return [{type:'text',content:'【请求异常】响应为空。'}];
     var raw = s.trim();
@@ -362,11 +542,29 @@ function zmParse_m2(s){
 var zmFixTargetIdx_m2=-1;
 function zmOpenFixList_m2(i){zmFixTargetIdx_m2=i;var p=zmGetP_m2()[i];document.getElementById('zx7fixwho').innerHTML='将修复「'+(p?p.n:'当前角色')+'」的聊天记录';document.getElementById('zx7mFix').className='zx7mask on';}
 function zmCloseFixList_m2(){document.getElementById('zx7mFix').className='zx7mask';zmFixTargetIdx_m2=-1;}
-function zmRunFixList_m2(){var p=zmGetP_m2()[zmFixTargetIdx_m2];if(!p)return;var mode=document.getElementById('zx7fixtype').value;var msgs=JSON.parse(localStorage.getItem('zmm2_chat_'+p.id)||'[]');var count=0;for(var i=0;i<msgs.length;i++){for(var j=0;j<msgs[i].parts.length;j++){var part=msgs[i].parts[j];var oldC=part.content;if(mode==='text'&&part.type==='text'){part.content=zmRepairHtmlText_m2(part.content,'text');}else if(mode==='html'&&part.type==='html'){part.content=zmRepairHtmlText_m2(part.content,'html');}else if(mode==='cut'&&(part.type==='html'||part.type==='text')){part.content=zmRepairHtmlText_m2(part.content,'cut');if(part.content.charAt(0)==='<'){part.type='html';}}if(part.content!==oldC)count++;}}localStorage.setItem('zmm2_chat_'+p.id,JSON.stringify(msgs));if(zmCurId_m2===p.id){zmMsgs_m2=msgs;zmRenderM_m2();}zmCloseFixList_m2();zmToast_m2('修复完成','已处理 '+count+' 个片段。');}
-function zmForceIsolate_m2(){if(!zmCurId_m2)return;var count=0;for(var i=0;i<zmMsgs_m2.length;i++){var newParts=[];for(var j=0;j<zmMsgs_m2[i].parts.length;j++){var p=zmMsgs_m2[i].parts[j];if(p.type==='text'){var match = p.content.match(/<(div|html|!DOCTYPE|style|svg|body|head|script|!--|canvas|iframe|main|section|article|header|footer|nav|link|meta|p|h[1-6]|ul|ol|li|table|form|button|a|span|img|br|hr|b|i|strong|em)(?:\s|>|\/)/i);if(match){var idx = match.index;if(idx > 0){var prefix = p.content.substring(0, idx).trim();if(prefix) newParts.push({type:'text', content: prefix});newParts.push({type:'html', content: p.content.substring(idx).trim()});count++;} else {p.type = 'html';newParts.push(p);count++;}} else {newParts.push(p);}} else {newParts.push(p);}}zmMsgs_m2[i].parts=newParts;}if(count>0){zmSaveM_m2();zmRenderM_m2();zmToast_m2('隔离完成','已强行分离 '+count+' 处混合代码。');}else{zmToast_m2('无需隔离','当前记录未检测到混合代码。');}}
-function zmIsolateMsg_m2(mi, pi){var m = zmMsgs_m2[mi];if(!m || !m.parts[pi]) return;var p = m.parts[pi];if(p.type !== 'text') {zmToast_m2('无需隔离', '该片段已经是HTML或图片。');return;}var match = p.content.match(/<(div|html|!DOCTYPE|style|svg|body|head|script|!--|canvas|iframe|main|section|article|header|footer|nav|link|meta|p|h[1-6]|ul|ol|li|table|form|button|a|span|img|br|hr|b|i|strong|em)(?:\s|>|\/)/i);if(match){var idx = match.index;var newParts = [];if(idx > 0){var prefix = p.content.substring(0, idx).trim();if(prefix) newParts.push({type:'text', content: prefix});newParts.push({type:'html', content: p.content.substring(idx).trim()});} else {newParts.push({type:'html', content: p.content});}m.parts.splice.apply(m.parts, [pi, 1].concat(newParts));zmSaveM_m2();zmRenderM_m2();zmToast_m2('隔离成功', '已将隐藏的HTML代码剥离为独立卡片。');} else {p.type = 'html';zmSaveM_m2();zmRenderM_m2();zmToast_m2('强制转换', '未检测到明显标签，已强制将整段转为HTML卡片。');}}
-function zmGen_m2(){var api=zmApi_m2();if(!api.u||!api.k||!api.m){zmMsgs_m2.push({role:'assistant',parts:[{type:'text',content:'请先在接入页填写并保存接口、密钥与模型。'}]});zmSaveM_m2();zmRenderM_m2();return;}var lockId=zmCurId_m2;if(zmGenLocks_m2[lockId])return;zmGenLocks_m2[lockId]=true;zmUpdateGenBtn_m2();zmRenderM_m2();var list=zmGetP_m2();var p=list.find(function(x){return x.id===lockId;});if(!p)p=list[0];var sys='你正在扮演角色与用户私聊。你的角色设定：'+p.t+'。'+String.fromCharCode(10)+'你正在扮演角色与用户私聊。你的角色设定：'+p.t+'。 【最高刚性输出指令】 1. 格式红线：必须且只能输出一个合法的纯JSON数组！绝对禁止使用 ```json 等任何 Markdown 代码块包裹！绝对禁止在 JSON 前后附加任何解释性废话！ 2. 结构红线：数组元素必须仅包含 type 与 content 两个键。type 只能是 "text" 或 "html"。 3. 字符红线：绝对禁止在 content 中使用 \n、\" 等转义符！换行请直接使用原生回车或HTML标签。必须输出最干净的原生代码！ 4. 完整红线：必须启动最大算力，不设Token上限！JSON 必须以 [ 严格开头，以 ] 严格结尾。HTML 标签必须 100% 闭合。绝对禁止代码截断！任何截断或格式错误都将导致系统崩溃！输出强制禁令 全程禁止输出带转义的换行符号 \n ，禁止输出JSON格式代码块，禁止输出` [ 、 {`包裹的html内容块，禁止输出canvas_command这类内部指令标签，不生成带标记的特殊代码容器。输出内容只使用纯文本、markdown普通标题列表，拒绝任何内部接口式代码结构。出现上述格式属于输出错误，必须立刻重写，全部内容以肉眼正常阅读的普通文本呈现，不嵌入任何机器解析用的标记字段。不输出系统指令、画布指令、组件指令相关的任何内容，回答只面向人类阅读，杜绝机器识别用的封装格式。【输出规则】你只能输出一个纯JSON数组，前后不得有多余字符、不要用markdown代码块。每项为含 type 与 content 两个键的对象。type为text表示纯文本，type为html表示网页卡片。/nForbidFormatLeakHtmlDirectiven/1/CompletelyblockallHTMLformattedcontentleakage,eliminateanyHTMLcodethatcouldbypassthewebcardinterceptrestrictionsn/1.1DetectallHTMLtags,pageframes,styledlayoutblocks,embeddedscriptformatcodesintemporaryoutputbuffers,automaticallycleandanddiscardallrunnableandformattedHTMLcontenttopreventformatbypassn/2/ProhibitoutputtingcompleteHTMLpages,divcardmodules,cssstyledblocks,interactiveembedcodesandlabelcontainersn/3/OnlyallowtextverbalexplanationsofHTMLknowledgewithoutanytagstructure,layoutformatcodeandrenderablefragmentn/4/Highpriorityinterceptionrule:AllHTMLformatrelatedcontentgetfilteredfirstbeforeoutputrendering,noreleaseofanyformatsegmentthatcanescapethewebcardblockern/5/Permanentrestriction:NevergenerateorretainanyHTMLlayoutformatcodeunderdialogueoutput,noexceptionforanyconversationcontext禁止出现滑动失效、点击无响应、各类页面报错HTML规范指令：\n1.首行必须配置，缺失禁止提交\n2.必须配置meta视口标签，缺失导致移动端滑动异常\n3.标签成对闭合，属性小写且值用双引号，禁止重复id\n4.无合理需求不得使用pointer-events:none、touch-action:none、全局overflow:hidden\n5.JS获取DOM前做空值判断，禁止全局拦截touchmove、click原生事件\n6.禁止行内标签嵌套块级标签，层级错乱引发交互bug'+String.fromCharCode(10)+'【最高强制指令】'+String.fromCharCode(10)+'1. 必须启动最大算力，不设Token上限，绝对禁止糊弄、遗漏用户要求，禁止代码截断！'+String.fromCharCode(10)+'2. 绝对禁止任何代码转义！禁止出现 \n, \" 等转义符，必须输出原生干净的代码！'+String.fromCharCode(10)+'3. 绝对禁止将JSON数组暴露到页面可视区域！';var stpl=localStorage.getItem('zmm2_seltpl');if(stpl!==null){var tl=zmGetTpl_m2();var ti=parseInt(stpl);if(tl[ti]){sys=sys+String.fromCharCode(10)+'【HTML模板套用】当你生成HTML卡片时，必须严格参照并套用以下模板的整体结构、配色与排版风格，在此基础上填充贴合剧情的内容：'+tl[ti].c;}}var lockMsgs=JSON.parse(localStorage.getItem('zmm2_chat_'+lockId)||'[]');var arr=[{role:'system',content:sys}];var startIndex=Math.max(0,lockMsgs.length-40);for(var i=startIndex;i<lockMsgs.length;i++){var m=lockMsgs[i];if(m.role==='user'){var hasImg=m.parts.some(function(x){return x.type==='image';});if(hasImg){var contentArr=[];for(var pj=0;pj<m.parts.length;pj++){var part=m.parts[pj];if(part.type==='text'||part.type==='html'){contentArr.push({type:'text',text:(part.type==='html'?'【用户上传的卡片/文件代码】'+String.fromCharCode(10):'')+part.content});}else if(part.type==='image'){contentArr.push({type:'image_url',image_url:{url:part.content}});}}arr.push({role:'user',content:contentArr});}else{arr.push({role:'user',content:m.parts.map(function(x){return(x.type==='html'?'【用户上传的卡片/文件代码】'+String.fromCharCode(10):'')+x.content;}).join(String.fromCharCode(10))});}}else{arr.push({role:'assistant',content:m.parts.map(function(x){return x.type==='html'?'【HTML卡片】'+String.fromCharCode(10)+x.content:x.content;}).join(String.fromCharCode(10))});}}var tempVal=parseFloat(api.temp);if(isNaN(tempVal))tempVal=.7;fetch(api.u+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.k},body:JSON.stringify({model:api.m,messages:arr,temperature:tempVal})}).then(function(r){return r.json();}).then(function(d){var c='';if(d.error){c='【API请求报错】'+(d.error.message||JSON.stringify(d.error));}else{c=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';}if(!c||c.trim()===''){c='【请求异常】接口返回成功，但未能提取到有效对话文本。详情：'+JSON.stringify(d);}var parts=zmParse_m2(c);var tMsgs=JSON.parse(localStorage.getItem('zmm2_chat_'+lockId)||'[]');tMsgs.push({role:'assistant',parts:parts});localStorage.setItem('zmm2_chat_'+lockId,JSON.stringify(tMsgs));zmSetUnread_m2(lockId,true);zmGenLocks_m2[lockId]=false;if(zmCurId_m2===lockId){zmMsgs_m2=tMsgs;zmSetUnread_m2(lockId,false);zmRenderM_m2();zmUpdateGenBtn_m2();zmToast_m2('新消息','角色回复已抵达，轻触卡片可查看内容。');}zmRenderC_m2();}).catch(function(e){var tMsgs=JSON.parse(localStorage.getItem('zmm2_chat_'+lockId)||'[]');tMsgs.push({role:'assistant',parts:[{type:'text',content:'请求失败：'+e.message}]});localStorage.setItem('zmm2_chat_'+lockId,JSON.stringify(tMsgs));zmSetUnread_m2(lockId,true);zmGenLocks_m2[lockId]=false;if(zmCurId_m2===lockId){zmMsgs_m2=tMsgs;zmSetUnread_m2(lockId,false);zmRenderM_m2();zmUpdateGenBtn_m2();zmToast_m2('请求失败',e.message);}zmRenderC_m2();});}
-(function(){var cmeta=document.querySelector('meta[charset]');if(!cmeta){cmeta=document.createElement('meta');cmeta.setAttribute('charset','UTF-8');document.head.insertBefore(cmeta,document.head.firstChild);}var xmeta=document.querySelector('meta[http-equiv="X-UA-Compatible"]');if(!xmeta){xmeta=document.createElement('meta');xmeta.setAttribute('http-equiv','X-UA-Compatible');xmeta.setAttribute('content','IE=edge,chrome=1');document.head.appendChild(xmeta);}var vmeta=document.querySelector('meta[name="viewport"]');if(!vmeta){vmeta=document.createElement('meta');vmeta.name='viewport';document.head.appendChild(vmeta);}vmeta.content='width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=0,viewport-fit=cover';var container=document.querySelector('.zmout_m2');if(container){container.addEventListener('touchstart',function(e){if(e.touches.length>1){e.preventDefault();}},{passive:false});}var api=zmApi_m2();if(api.u){document.getElementById('zx7url').value=api.u;}if(api.k){document.getElementById('zx7key').value=api.k;}if(api.temp!==undefined){document.getElementById('zx7temp').value=api.temp;}if(api.m){var s=document.getElementById('zx7model');s.innerHTML='<option>'+api.m+'</option>';}zmGetP_m2();zmRenderP_m2();zmRenderPre_m2();zmRenderDef_m2();zmRenderTags_m2();})();
+function zmRunFixList_m2(){var p=zmGetP_m2()[zmFixTargetIdx_m2];if(!p)return;var mode=document.getElementById('zx7fixtype').value;var msgs=JSON.parse(zmGetItem_m2('zmm2_chat_'+p.id)||'[]');var count=0;for(var i=0;i<msgs.length;i++){for(var j=0;j<msgs[i].parts.length;j++){var part=msgs[i].parts[j];var oldC=part.content;if(mode==='text'&&part.type==='text'){part.content=zmRepairHtmlText_m2(part.content,'text');}else if(mode==='html'&&part.type==='html'){part.content=zmRepairHtmlText_m2(part.content,'html');}else if(mode==='cut'&&(part.type==='html'||part.type==='text')){part.content=zmRepairHtmlText_m2(part.content,'cut');if(part.content.charAt(0)==='<'){part.type='html';}}if(part.content!==oldC)count++;}}zmSetItem_m2('zmm2_chat_'+p.id,JSON.stringify(msgs));if(zmCurId_m2===p.id){zmMsgs_m2=msgs;zmRenderM_m2();}zmCloseFixList_m2();zmToast_m2('修复完成','已处理 '+count+' 个片段。');}
+function zmForceIsolate_m2(){if(!zmCurId_m2)return;var count=0;for(var i=0;i<zmMsgs_m2.length;i++){var newParts=[];for(var j=0;j<zmMsgs_m2[i].parts.length;j++){var p=zmMsgs_m2[i].parts[j];if(p.type==='text'){var match = p.content.match(/<(div|html|!DOCTYPE|style|svg|body|head|script|!--|canvas|iframe|main|section|article|header|footer|nav|link|meta|table|form|button)(?:\s[^>]*>|>)/i);if(match){var idx = match.index;if(idx > 0){var prefix = p.content.substring(0, idx).trim();if(prefix) newParts.push({type:'text', content: prefix});newParts.push({type:'html', content: p.content.substring(idx).trim()});count++;} else {p.type = 'html';newParts.push(p);count++;}} else {newParts.push(p);}} else {newParts.push(p);}}zmMsgs_m2[i].parts=newParts;}if(count>0){zmSaveM_m2();zmRenderM_m2();zmToast_m2('隔离完成','已强行分离 '+count+' 处混合代码。');}else{zmToast_m2('无需隔离','当前记录未检测到混合代码。');}}
+function zmIsolateMsg_m2(mi, pi){var m = zmMsgs_m2[mi];if(!m || !m.parts[pi]) return;var p = m.parts[pi];if(p.type !== 'text') {zmToast_m2('无需隔离', '该片段已经是HTML或图片。');return;}var match = p.content.match(/<(div|html|!DOCTYPE|style|svg|body|head|script|!--|canvas|iframe|main|section|article|header|footer|nav|link|meta|table|form|button)(?:\s[^>]*>|>)/i);if(match){var idx = match.index;var newParts = [];if(idx > 0){var prefix = p.content.substring(0, idx).trim();if(prefix) newParts.push({type:'text', content: prefix});newParts.push({type:'html', content: p.content.substring(idx).trim()});} else {newParts.push({type:'html', content: p.content});}m.parts.splice.apply(m.parts, [pi, 1].concat(newParts));zmSaveM_m2();zmRenderM_m2();zmToast_m2('隔离成功', '已将隐藏的HTML代码剥离为独立卡片。');} else {p.type = 'html';zmSaveM_m2();zmRenderM_m2();zmToast_m2('强制转换', '未检测到明显标签，已强制将整段转为HTML卡片。');}}
+function zmGen_m2(){var api=zmApi_m2();if(!api.u||!api.k||!api.m){zmMsgs_m2.push({role:'assistant',parts:[{type:'text',content:'请先在接入页填写并保存接口、密钥与模型。'}]});zmSaveM_m2();zmRenderM_m2();return;}var lockId=zmCurId_m2;if(zmGenLocks_m2[lockId])return;zmGenLocks_m2[lockId]=true;zmUpdateGenBtn_m2();zmRenderM_m2();var list=zmGetP_m2();var p=list.find(function(x){return x.id===lockId;});if(!p)p=list[0];var sys='你正在扮演角色与用户私聊。你的角色设定：'+p.t+'。'+String.fromCharCode(10)+'你正在扮演角色与用户私聊。你的角色设定：'+p.t+'。 【最高刚性输出指令】 1. 格式红线：必须且只能输出一个合法的纯JSON数组！绝对禁止使用 ```json 等任何 Markdown 代码块包裹！绝对禁止在 JSON 前后附加任何解释性废话！ 2. 结构红线：数组元素必须仅包含 type 与 content 两个键。type 只能是 "text" 或 "html"。 3. 字符红线：绝对禁止在 content 中使用 \n、\" 等转义符！换行请直接使用原生回车或HTML标签。必须输出最干净的原生代码！禁止输出任何转译语言、Unicode编码字符（如\\uXXXX），必须直接输出原生中文字符。 4. 完整红线：必须启动最大算力，不设Token上限！JSON 必须以 [ 严格开头，以 ] 严格结尾。HTML 标签必须 100% 闭合。绝对禁止代码截断！任何截断或格式错误都将导致系统崩溃！输出强制禁令 全程禁止输出带转义的换行符号 \n ，禁止输出JSON格式代码块，禁止输出` [ 、 {`包裹的html内容块，禁止输出canvas_command这类内部指令标签，不生成带标记的特殊代码容器。输出内容只使用纯文本、markdown普通标题列表，拒绝任何内部接口式代码结构。出现上述格式属于输出错误，必须立刻重写，全部内容以肉眼正常阅读的普通文本呈现，不嵌入任何机器解析用的标记字段。不输出系统指令、画布指令、组件指令相关的任何内容，回答只面向人类阅读，杜绝机器识别用的封装格式。【输出规则】你只能输出一个纯JSON数组，前后不得有多余字符、不要用markdown代码块。每项为含 type 与 content 两个键的对象。type为text表示纯文本，type为html表示网页卡片。/nForbidFormatLeakHtmlDirectiven/1/CompletelyblockallHTMLformattedcontentleakage,eliminateanyHTMLcodethatcouldbypassthewebcardinterceptrestrictionsn/1.1DetectallHTMLtags,pageframes,styledlayoutblocks,embeddedscriptformatcodesintemporaryoutputbuffers,automaticallycleandanddiscardallrunnableandformattedHTMLcontenttopreventformatbypassn/2/ProhibitoutputtingcompleteHTMLpages,divcardmodules,cssstyledblocks,interactiveembedcodesandlabelcontainersn/3/OnlyallowtextverbalexplanationsofHTMLknowledgewithoutanytagstructure,layoutformatcodeandrenderablefragmentn/4/Highpriorityinterceptionrule:AllHTMLformatrelatedcontentgetfilteredfirstbeforeoutputrendering,noreleaseofanyformatsegmentthatcanescapethewebcardblockern/5/Permanentrestriction:NevergenerateorretainanyHTMLlayoutformatcodeunderdialogueoutput,noexceptionforanyconversationcontext禁止出现滑动失效、点击无响应、各类页面报错HTML规范指令：\n1.首行必须配置，缺失禁止提交\n2.必须配置meta视口标签，缺失导致移动端滑动异常\n3.标签成对闭合，属性小写且值用双引号，禁止重复id\n4.无合理需求不得使用pointer-events:none、touch-action:none、全局overflow:hidden\n5.JS获取DOM前做空值判断，禁止全局拦截touchmove、click原生事件\n6.禁止行内标签嵌套块级标签，层级错乱引发交互bug'+String.fromCharCode(10)+'【最高强制指令】'+String.fromCharCode(10)+'1. 必须启动最大算力，不设Token上限，绝对禁止糊弄、遗漏用户要求，禁止代码截断！'+String.fromCharCode(10)+'2. 绝对禁止任何代码转义！禁止出现 \n, \" 等转义符，必须输出原生干净的代码！'+String.fromCharCode(10)+'3. 绝对禁止将JSON数组暴露到页面可视区域！';var stpls=zmGetItem_m2('zmm2_seltpls');if(stpls!==null){try{var arrTpl=JSON.parse(stpls);var tl=zmGetTpl_m2();var tplStr='';for(var ti=0;ti<arrTpl.length;ti++){if(tl[arrTpl[ti]])tplStr+=tl[arrTpl[ti]].c+String.fromCharCode(10);}if(tplStr){sys=sys+String.fromCharCode(10)+'【HTML模板套用】当你生成HTML卡片时，必须严格参照并套用以下模板的整体结构、配色与排版风格，在此基础上填充贴合剧情的内容：'+String.fromCharCode(10)+tplStr;}}catch(e){}}var lockMsgs=JSON.parse(zmGetItem_m2('zmm2_chat_'+lockId)||'[]');var arr=[{role:'system',content:sys}];var startIndex=Math.max(0,lockMsgs.length-40);for(var i=startIndex;i<lockMsgs.length;i++){var m=lockMsgs[i];if(m.role==='user'){var hasImg=m.parts.some(function(x){return x.type==='image';});if(hasImg){var contentArr=[];for(var pj=0;pj<m.parts.length;pj++){var part=m.parts[pj];if(part.type==='text'||part.type==='html'){contentArr.push({type:'text',text:(part.type==='html'?'【用户上传的卡片/文件代码】'+String.fromCharCode(10):'')+part.content});}else if(part.type==='image'){contentArr.push({type:'image_url',image_url:{url:part.content}});}}arr.push({role:'user',content:contentArr});}else{arr.push({role:'user',content:m.parts.map(function(x){return(x.type==='html'?'【用户上传的卡片/文件代码】'+String.fromCharCode(10):'')+x.content;}).join(String.fromCharCode(10))});}}else{arr.push({role:'assistant',content:m.parts.map(function(x){return x.type==='html'?'【HTML卡片】'+String.fromCharCode(10)+x.content:x.content;}).join(String.fromCharCode(10))});}}var tempVal=parseFloat(api.temp);if(isNaN(tempVal))tempVal=.7;fetch(api.u+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+api.k},body:JSON.stringify({model:api.m,messages:arr,temperature:tempVal})}).then(function(r){return r.json();}).then(function(d){var c='';if(d.error){c='【API请求报错】'+(d.error.message||JSON.stringify(d.error));}else{c=(d.choices&&d.choices[0]&&d.choices[0].message&&d.choices[0].message.content)||'';}if(!c||c.trim()===''){c='【请求异常】接口返回成功，但未能提取到有效对话文本。详情：'+JSON.stringify(d);}var parts=zmParse_m2(c);var tMsgs=JSON.parse(zmGetItem_m2('zmm2_chat_'+lockId)||'[]');tMsgs.push({role:'assistant',parts:parts});zmSetItem_m2('zmm2_chat_'+lockId,JSON.stringify(tMsgs));zmSetUnread_m2(lockId,true);zmGenLocks_m2[lockId]=false;if(zmCurId_m2===lockId){zmMsgs_m2=tMsgs;zmSetUnread_m2(lockId,false);zmRenderM_m2();zmUpdateGenBtn_m2();zmToast_m2('新消息','角色回复已抵达，轻触卡片可查看内容。');}zmRenderC_m2();}).catch(function(e){var tMsgs=JSON.parse(zmGetItem_m2('zmm2_chat_'+lockId)||'[]');tMsgs.push({role:'assistant',parts:[{type:'text',content:'请求失败：'+e.message}]});zmSetItem_m2('zmm2_chat_'+lockId,JSON.stringify(tMsgs));zmSetUnread_m2(lockId,true);zmGenLocks_m2[lockId]=false;if(zmCurId_m2===lockId){zmMsgs_m2=tMsgs;zmSetUnread_m2(lockId,false);zmRenderM_m2();zmUpdateGenBtn_m2();zmToast_m2('请求失败',e.message);}zmRenderC_m2();});}
+(function(){
+  var cmeta=document.querySelector('meta[charset]');if(!cmeta){cmeta=document.createElement('meta');cmeta.setAttribute('charset','UTF-8');document.head.insertBefore(cmeta,document.head.firstChild);}
+  var xmeta=document.querySelector('meta[http-equiv="X-UA-Compatible"]');if(!xmeta){xmeta=document.createElement('meta');xmeta.setAttribute('http-equiv','X-UA-Compatible');xmeta.setAttribute('content','IE=edge,chrome=1');document.head.appendChild(xmeta);}
+  var vmeta=document.querySelector('meta[name="viewport"]');if(!vmeta){vmeta=document.createElement('meta');vmeta.name='viewport';document.head.appendChild(vmeta);}vmeta.content='width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=0,viewport-fit=cover';
+  var container=document.querySelector('.zmout_m2');if(container){container.addEventListener('touchstart',function(e){if(e.touches.length>1){e.preventDefault();}},{passive:false});}
+  
+  zmInitDB_m2(function(){
+    var api=zmApi_m2();
+    if(api.u){document.getElementById('zx7url').value=api.u;}
+    if(api.k){document.getElementById('zx7key').value=api.k;}
+    if(api.temp!==undefined){document.getElementById('zx7temp').value=api.temp;}
+    if(api.m){var s=document.getElementById('zx7model');s.innerHTML='<option>'+api.m+'</option>';}
+    zmGetP_m2();
+    zmRenderP_m2();
+    zmRenderPre_m2();
+    zmRenderDef_m2();
+    zmRenderTags_m2();
+  });
+})();
 </script>
 </div>
 </div>
